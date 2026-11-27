@@ -248,3 +248,7 @@ mlruns/
 wandb/
 
 venv_churn/
+
+# Kişisel çalışma notları (yalnızca yerelde)
+updates.md
+eda.md

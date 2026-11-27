@@ -1,521 +1,321 @@
 # Telco Customer Churn — EDA Findings
 
 **Project:** Churn-CLV Prediction Suite
-**Notebook:** `notebooks/01_eda_telco.ipynb`
-**Dataset:** Telco Customer Churn (Kaggle, IBM-sourced)
-**Total Records:** 7,043 customers
-**Features:** 21 columns (20 features + customerID)
+**Notebook:** [`notebooks/01_eda_telco.ipynb`](../notebooks/01_eda_telco.ipynb)
+**Dataset:** IBM Telco Customer Churn — 7,043 customers, 21 columns, one row per customer
+**Verification:** 263 automated checks in the notebook, all passing; every number below comes from a notebook output
 
 ---
 
-## Document Structure
+## 1. Summary
 
-- **Section 1:** Executive Summary
-- **Section 2:** Dataset Overview
-- **Section 3:** Target Variable — Churn Distribution
-- **Section 4:** Demographic Analysis
-- **Section 5:** Service Features Analysis
-- **Section 6:** Contract and Billing Analysis
-- **Section 7:** Numeric Features Distribution
-- **Section 8:** Correlation Analysis
-- **Section 9:** Critical Findings Summary
-- **Section 10:** Modeling Decisions
-- **Section 11:** Feature Engineering Opportunities
-- **Section 12:** Interview Talking Points
+- **The data is clean.** One real issue: 11 customers have a blank `TotalCharges`. They are exactly the 11 customers with zero tenure — new customers not yet billed.
+- **26.5 % of customers churned** (1,869 of 7,043). A model that never flags anyone is 73.5 % "accurate", so accuracy is not a useful headline metric.
+- **Contract and tenure dominate.** Each alone ranks churners above stayers about three times out of four (AUC 0.74). No single column does better.
+- **Churn is concentrated.** Fiber-optic customers on month-to-month contracts are 30 % of the customer base, 62 % of all churners and 72 % of the revenue lost to churn.
+- **Tenure matters only without a contract.** Among month-to-month customers churn falls from 55 % to 26 % as tenure grows; among customers on one- and two-year contracts it is flat and low.
+- **"Expensive customers churn more" is a product-mix effect.** Across all customers price and churn rise together; inside each internet type the relationship reverses.
+- **Several well-known gaps do not survive a like-for-like comparison.** The "partner" effect disappears once contract and tenure are held fixed; the streaming effect reverses.
+- **A four-condition points score reaches AUC 0.82 with no fitting.** Untuned reference models reach 0.85. That is the realistic size of what machine learning adds here.
 
 ---
 
-## 1. Executive Summary
+## 2. How the analysis was done
 
-The Telco dataset contains 7,043 customer records with a **26.54% churn rate** — moderate class imbalance that allows direct modeling without aggressive resampling. The EDA revealed seven main predictive signals, ranked by strength:
+The notebook follows a fixed discipline, because the first version of this EDA drew several conclusions that turned out not to hold (section 14).
 
-1. **Contract type** is the single strongest predictor (15× difference between month-to-month and two-year contracts)
-2. **Tenure** correlates negatively with churn (-0.352)
-3. **Payment method** matters dramatically (3× difference between electronic check and automatic methods)
-4. **Internet service type** — fiber optic users churn 2.2× more than DSL
-5. **Add-on services** (security, backup, support) reduce churn by 2.7× when present
-6. **Demographics** — senior citizens churn 1.77× more than younger customers
-7. **Monthly charges** show positive correlation with churn (+0.193)
+1. **The raw data is never modified.** It is loaded as text with no type inference, fingerprinted, and compared against that fingerprint at the end.
+2. **Nothing is dropped during the EDA.** Rows with a problem are flagged in a separate table; what to do with them is a recorded decision, taken afterwards.
+3. **Every step ends with checks.** Each check is a named assertion on the data (totals add up, flags are consistent, files read back equal to what was written). A failing check stops the notebook.
+4. **Rates come with their sample size and a 95 % confidence interval**, and strength of association is reported as an effect size, not a p-value. With 7,043 rows almost every difference is "significant".
+5. **Anything scored against the target is cross-validated**, so that no number is flattered by being evaluated on the data it was computed from.
 
-These findings translate directly into actionable business insights: incentivize long-term contracts, focus on first-six-months onboarding, push automatic payment methods, and invest in fiber service quality.
+The analysis has 24 steps (T0–T23) in five parts: data quality, single columns, relationships with churn, relationships between columns, and the business view.
 
 ---
 
-## 2. Dataset Overview
+## 3. Data quality
 
-### Schema and Data Types
+| Check | Result |
+|---|---|
+| Shape | 7,043 rows, 21 columns; column names as documented |
+| Types | 20 of 21 columns conform fully to their expected type |
+| Missing values, in seven different forms | Only 11 whitespace-only cells, all in `TotalCharges` |
+| Identifier | 7,043 distinct IDs, one format, unrelated to churn |
+| Repeated rows | None |
+| Category values | 17 columns, 45 levels, all exactly as expected; smallest level is 9.7 % of customers |
+| Consistency between columns | 12 rules tested, none violated by any row |
+| Outliers (1.5 x IQR) | None in any numeric column |
 
-The dataset contains 21 columns covering:
+**The 11 blank `TotalCharges`.** All 11 have `tenure = 0`, none has churned, and `tenure = 0` occurs nowhere else. The 613 customers with `tenure = 1` all have `TotalCharges` equal to `MonthlyCharges`. So `TotalCharges` means "billed so far", and for a customer who has just joined that is genuinely zero. The gap is structural, not random.
 
-- **Identifier:** `customerID`
-- **Demographics:** `gender`, `SeniorCitizen`, `Partner`, `Dependents`
-- **Account:** `tenure`, `Contract`, `PaperlessBilling`, `PaymentMethod`
-- **Services:** `PhoneService`, `MultipleLines`, `InternetService`, `OnlineSecurity`, `OnlineBackup`, `DeviceProtection`, `TechSupport`, `StreamingTV`, `StreamingMovies`
-- **Charges:** `MonthlyCharges`, `TotalCharges`
-- **Target:** `Churn`
+**Customers who are indistinguishable.** 42 customers (20 groups) are identical in every column except the ID. All of them are first-month customers on month-to-month contracts, most on the cheapest phone-only plan — exactly where different customers are expected to look alike. Not one identical pair exists beyond the first month, which is what accidental double entry would produce. They are flagged and kept. In 18 groups of customers with identical predictors, some churned and some stayed: no model can separate those.
 
-### Data Quality
+**Columns that restate other columns.**
 
-| Column | Issue | Resolution |
+- `No internet service` in the six add-on columns is exactly the 1,526 customers with `InternetService = No`; `No phone service` is exactly the 682 with `PhoneService = No`.
+- `TotalCharges` correlates 0.9996 with `MonthlyCharges x tenure`. The small difference is symmetric around zero and shrinks with tenure: the monthly charge is the current price, the total is what was actually billed.
+- `MonthlyCharges` is reproduced from the service columns with R² = 0.9988. The implied price list is round: phone 20, multiple lines +5, DSL 25, fiber 50, four add-ons +5 each, two streaming services +10 each.
+
+![Recorded total charges against monthly charge times tenure](figures/telco_01_total_vs_expected_charges.svg)
+
+---
+
+## 4. The target
+
+![Churn distribution](figures/telco_02_churn_distribution.svg)
+
+- 1,869 churned (26.54 %, 95 % interval 25.5–27.6 %); 5,174 stayed.
+- Baselines any model must beat: accuracy 73.5 % with zero recall ("always stays"); F1 41.9 % ("always churns"); ROC-AUC 0.50; PR-AUC 0.265.
+- A stratified 20 % test set holds about 374 churners, so a single split is noisy. Cross-validation is needed.
+- The dataset is one snapshot. It records whether a customer churned, not when. Every churn rate here is a share of the customers in the snapshot, not a monthly or annual rate.
+
+---
+
+## 5. What each column says on its own
+
+### Numeric columns
+
+![Distributions of the numeric columns](figures/telco_03_numeric_distributions.svg)
+
+- **`tenure`** piles up at both ends: 8.7 % of customers are in their first month and 5.1 % sit at exactly 72 months, the recording ceiling.
+- **`MonthlyCharges`** has two humps — a tight cluster around 20 (phone only) and a broad one at 70–100 (internet). Its average describes neither group.
+- **`TotalCharges`** is right-skewed, as it must be given `tenure`.
+
+### Churn by category
+
+![Churn rate by category level](figures/telco_05_churn_rate_by_category.svg)
+
+| Column | Highest | Lowest |
 |---|---|---|
-| `TotalCharges` | Stored as `object` (string) | Convert to numeric via `pd.to_numeric(errors='coerce')` |
-| `TotalCharges` | 11 rows have empty string `" "` | All have `tenure=0` (new customers) — needs imputation or removal |
+| Contract | Month-to-month 42.7 % | Two year 2.8 % |
+| Payment method | Electronic check 45.3 % | Credit card (automatic) 15.2 % |
+| Internet service | Fiber optic 41.9 % | No internet 7.4 % |
+| Online security | Without 41.8 % | With 14.6 % |
+| Tech support | Without 41.6 % | With 15.2 % |
+| Senior citizen | Yes 41.7 % | No 23.6 % |
+| Gender | Female 26.9 % | Male 26.2 % |
 
-No other missing values in the dataset.
+Two things are easy to misread here:
 
-### Critical Discovery: TotalCharges Issue
+- **Payment method is not "manual versus automatic".** Mailed check is also a manual method and churns at 19.1 %, next to the automatic methods. The gap is specific to electronic check.
+- **Add-on columns borrow signal from internet type.** Their `No internet service` level (7.4 % churn) is the no-internet group again. Among customers who have internet, streaming TV makes a 3-point difference; online security and tech support make a 27-point difference.
 
-When examining the 11 rows with non-numeric `TotalCharges`:
+### Churn along tenure and price
 
-| Pattern | Observation |
-|---|---|
-| `tenure` value | All equal to 0 |
-| `MonthlyCharges` | Valid (e.g., 52.55, 20.25) |
-| `Churn` | All "No" |
+![Churn rate by tenure and by monthly charge](figures/telco_07_churn_rate_by_tenure_and_charges.svg)
 
-**Interpretation:** These are brand-new customers who have not yet been billed. They cannot churn yet. **Recommendation:** Impute `TotalCharges = 0` or drop these 11 rows. Both approaches are defensible.
+- **62 % of the customers recorded in their first month churned** (380 of 613). One in five of all churners left in month one; 55.5 % within the first year. Among customers with more than five years, 6.6 %.
+- **Churn does not rise steadily with price.** It runs 10 % → 28–32 % → 20 % → 36–40 % → 14 % across the price range. A correlation coefficient of 0.19 hides this shape entirely. Section 6 explains it.
 
----
+### Ranking
 
-## 3. Target Variable — Churn Distribution
+![Single-feature signal ranking](figures/telco_08_single_feature_signal_ranking.svg)
 
-![Churn Distribution](figures/01_telco_churn_distribution.png)
+All 19 predictors on one scale: how well each one alone ranks churners above stayers (cross-validated AUC; 0.50 is no signal).
 
-### Distribution
-
-| Class | Count | Percentage |
+| Rank | Predictor | AUC |
 |---|---|---|
-| No (retained) | 5,174 | 73.46% |
-| Yes (churned) | 1,869 | 26.54% |
+| 1–2 | Contract, tenure | 0.74 |
+| 3–4 | Online security, tech support | 0.70 |
+| 5 | Internet service | 0.70 |
+| 7 | Payment method | 0.67 |
+| 9–10 | Total charges, monthly charges | 0.65 |
+| 16 | Senior citizen | 0.56 |
+| 18–19 | Gender, phone service | 0.50 |
 
-### Interpretation
-
-The churn rate of 26.54% is **higher than industry average** (typically 15-20% annually for telcos). This indicates either:
-- The data represents a problem period for the company
-- The data is intentionally enriched with churn examples for modeling
-
-### Implications for Modeling
-
-**Class imbalance is moderate, not severe.** This affects the modeling strategy:
-
-- **Naive baseline accuracy = 73.5%** — any model worth shipping must beat this
-- **Class weighting is sufficient** — `class_weight='balanced'` in scikit-learn
-- **SMOTE oversampling not necessary** — would add complexity without clear benefit at this imbalance level
-- **Primary metric should be ROC-AUC or PR-AUC** — accuracy alone is misleading
-- **Threshold tuning critical** — default 0.5 likely suboptimal for cost-sensitive deployment
+`SeniorCitizen` ranks sixteenth despite its 41.7 % churn rate, because only 16 % of customers are seniors: the column says nothing about the other 84 %. A large gap in rates is not the same as a strong predictor.
 
 ---
 
-## 4. Demographic Analysis
+## 6. What overlaps with what
 
-![Demographics by Churn](figures/02_telco_demographics_churn.png)
+- **`TotalCharges` is the redundant numeric column.** With all three numeric columns in a linear model its variance inflation factor is 9.5; without it, the remaining pair has 1.06. `tenure` and `MonthlyCharges` are nearly independent (correlation 0.25).
+- **The add-ons are not interchangeable.** Across all customers every pair of add-ons looks strongly related (Cramér's V 0.71–0.77), but that comes from the shared no-internet level. Among internet customers: streaming TV with streaming movies 0.44, online security with tech support 0.27, online security with streaming 0.04.
+- **Risk markers travel together.** 77 % of fiber customers use paperless billing, 52 % of them pay by electronic check, and 73 % of senior citizens are on fiber. Their separate churn gaps cannot be added up.
 
-### Gender — Negligible Effect
+![Associations between categorical columns](figures/telco_10_categorical_associations.svg)
 
-| Gender | Churn Rate |
-|---|---|
-| Female | 26.9% |
-| Male | 26.2% |
+### The price effect reverses inside each product
 
-The 0.7 percentage point difference is statistically insignificant. **Gender is not a useful predictor**, which is also good for fairness — the model will not produce gender-biased predictions.
+`InternetService` explains 82 % of the variance of `MonthlyCharges`. Splitting customers of each internet type into thirds by their own price:
 
-### Senior Citizen — Strong Signal
-
-| Senior Citizen | Churn Rate |
-|---|---|
-| No (0) | 23.6% |
-| Yes (1) | **41.7%** |
-
-Senior citizens churn at **1.77× the rate** of younger customers. Likely explanations:
-- Lower comfort with technology leads to frustration with service issues
-- Often on fixed income, more price-sensitive
-- May live with younger family members who handle telecom decisions
-
-This will likely appear as a top SHAP feature.
-
-### Partner — Strong Signal
-
-| Has Partner | Churn Rate |
-|---|---|
-| No | 33.0% |
-| Yes | 19.7% |
-
-Single customers churn **1.67× more**. Reasons:
-- Single people relocate more frequently → service changes
-- Partners share infrastructure (Wi-Fi, family plans) creating switching friction
-
-### Dependents — Strongest Demographic Signal
-
-| Has Dependents | Churn Rate |
-|---|---|
-| No | 31.3% |
-| Yes | **15.5%** |
-
-Customers with dependents churn at **half the rate**. Families create deep service entrenchment — multiple devices, shared streaming subscriptions, and high switching costs.
-
-### Demographic Summary
-
-The pattern is consistent: **stable life situations correlate with low churn**. The combination of senior + single + no dependents would represent the highest-risk demographic profile.
-
----
-
-## 5. Service Features Analysis
-
-![Service Features by Churn](figures/03_telco_services_churn.png)
-
-### Phone Service — Weak Signal
-
-Both panels (`PhoneService`, `MultipleLines`) show negligible differences. PhoneService is universal (90% of customers) so it lacks discriminative power.
-
-### Internet Service — Critical Discovery
-
-| Internet Service | Churn Rate |
-|---|---|
-| DSL | 19.0% |
-| **Fiber optic** | **41.9%** |
-| No internet | 7.4% |
-
-Fiber optic customers churn at **2.2× the rate of DSL customers**. This is a well-known telecom industry pattern:
-
-- **Fiber commands premium pricing**, raising customer expectations
-- **Service issues become deal-breakers** when paying premium rates
-- **Competitors also offer fiber**, making switching attractive
-- Fiber customers are more **price-aware** because their bills are higher
-
-The "No internet" group (7.4% churn) represents stable phone-only customers — the lowest-risk segment.
-
-**Business implication:** Quality of service investments should prioritize the fiber customer experience.
-
-### Add-on Services — Loyalty Indicators
-
-The four add-on services show remarkably similar patterns:
-
-| Service | "Yes" Churn | "No" Churn | Ratio |
+| Internet type | Cheapest third | Middle third | Most expensive third |
 |---|---|---|---|
-| OnlineSecurity | 14.6% | 41.8% | 2.86× |
-| OnlineBackup | 21.5% | 39.9% | 1.86× |
-| DeviceProtection | 22.5% | 39.1% | 1.74× |
-| TechSupport | 15.2% | 41.6% | 2.74× |
+| No internet | 9.1 % | 8.4 % | 4.6 % |
+| DSL | 31.7 % | 18.0 % | 7.1 % |
+| Fiber optic | 53.3 % | 42.4 % | 29.8 % |
 
-Customers without these add-ons churn at roughly 2-3× the rate. Two interpretations:
-
-1. **Add-ons create stickiness** — bundled services raise switching costs
-2. **Selection effect** — customers who add services are inherently more engaged
-
-The reality is likely a mix of both. The critical observation is that these four features show **highly correlated patterns**, suggesting potential multicollinearity in modeling.
-
-### Streaming Services — Marginal Effect
-
-`StreamingTV` and `StreamingMovies` show only modest churn differences (~3 percentage points), likely because most internet-having customers use one or both anyway.
+Across all customers a higher price goes with more churn (+0.19); within each type it goes with less (−0.09, −0.27, −0.23). This is Simpson's paradox. Inside a product, a higher bill means more add-ons and a much longer tenure: the customers paying most are the most embedded. "Expensive customers churn more" only means that fiber customers churn more and fiber costs more.
 
 ---
 
-## 6. Contract and Billing Analysis
+## 7. Interactions, and where the churn is
 
-![Contract and Billing by Churn](figures/04_telco_contract_churn.png)
+![Churn rate for combinations of two columns](figures/telco_12_churn_rate_two_way.svg)
 
-### Contract Type — The Strongest Predictor
+| | 0–6 months | 7–12 | 13–24 | 25–48 | 49–72 |
+|---|---|---|---|---|---|
+| Month-to-month | 55.2 % | 42.0 % | 37.7 % | 32.9 % | 26.0 % |
+| One year | 10.3 % | 10.6 % | 8.1 % | 10.6 % | 12.9 % |
+| Two year | (29 customers) | 0.0 % | 0.0 % | 2.2 % | 3.3 % |
 
-| Contract | Churn Rate |
-|---|---|
-| **Month-to-month** | **42.7%** |
-| One year | 11.3% |
-| Two year | 2.8% |
+- **Tenure matters only for month-to-month customers.** The reverse is not true: contract type matters at every tenure. A month-to-month customer of four years or more still churns at the overall average rate, against 3.3 % for a two-year customer of the same standing.
+- **Every additional add-on lowers churn**, for both internet types: fiber from 60.4 % with none to 9.2 % with all six.
+- **Electronic check carries extra churn under every contract type** (+21, +9 and +5 points).
 
-The 15.3× difference between month-to-month and two-year contracts is **the most extreme pattern in the entire dataset**. Mechanisms:
-
-- Month-to-month customers face zero termination cost — they can leave at will
-- Two-year contracts have early termination fees creating financial friction
-- The contract choice itself signals customer commitment intent at signup
-
-**Strategic implication:** Telecoms aggressively discount long-term contracts because they're effectively buying churn reduction.
-
-### Paperless Billing — Counterintuitive Signal
-
-| Paperless Billing | Churn Rate |
-|---|---|
-| Yes | 33.6% |
-| No | 16.3% |
-
-Surprisingly, paperless billers churn **2× more** than paper billers. The expected logic — "modern customers, savvy, low churn" — is backwards.
-
-**Real explanation:** Paperless billing is a **proxy for customer demographics**:
-- Paperless preference correlates with younger, digitally-native customers
-- These customers shop alternatives online, compare prices, switch easily
-- Paper billers tend to be older, more traditional, less likely to research alternatives
-
-### Payment Method — Second Strongest Predictor
-
-| Payment Method | Churn Rate |
-|---|---|
-| **Electronic check** | **45.3%** |
-| Mailed check | 19.1% |
-| Bank transfer (automatic) | 16.7% |
-| Credit card (automatic) | 15.2% |
-
-Electronic check users churn at **3× the rate** of automatic payment users. Two factors at work:
-
-**1. Manual vs Automatic Payment Mechanism**
-- Automatic payments execute without customer action — creating switching friction
-- Manual payments require monthly opt-in — creating monthly opt-out opportunities
-
-**2. Demographic Proxy**
-- Electronic check users often lack credit cards → potentially lower-income segment
-- Manual payment also correlates with younger, digital-first users
-
-**Business action:** Incentivize migration to automatic payment as a churn reduction strategy.
-
----
-
-## 7. Numeric Features Distribution
-
-![Numeric Distributions and Churn](figures/05_telco_numeric_distributions.png)
-
-### Tenure — Bimodal Distribution
-
-The overall distribution (left panel, top row) shows a **U-shape**:
-- Large peak at 0-5 months (new customers)
-- Second peak at 65-72 months (long-term loyalists)
-- Lower density in the middle (30-50 months)
-
-This indicates two customer populations: **rapid acquisition** producing many new customers, plus a **legacy loyal base** of long-term customers. The middle group is underrepresented — suggesting customers either churn early or stay for years.
-
-### Tenure by Churn — The First-Six-Months Pattern
-
-The right panel reveals the most actionable pattern in the entire dataset:
-
-```
-Tenure 0-3 months churned: ~500
-Tenure 60+ months churned: ~50
-```
-
-**Customers who leave do so within the first six months.** Beyond the first year, churn drops dramatically.
-
-**Strategic implication:** The customer success investment should concentrate on the first six months. Onboarding programs, proactive service checks, and loyalty incentives during this window will have the highest ROI.
-
-### MonthlyCharges — Two Customer Tiers
-
-The distribution shows two segments:
-- ~$20 cluster: phone-only customers (low ARPU)
-- ~$70-90 range: full-service customers (high ARPU)
-
-Churn is concentrated in the higher tier. The $20 customers are stable (simple needs, no friction), while the $70-90 customers feel pricing pressure and shop alternatives.
-
-Correlation with churn: **+0.193** (positive but moderate).
-
-### TotalCharges — Redundant with Tenure
-
-Right-skewed distribution. Critically, **TotalCharges has 0.83 correlation with tenure** — they encode largely the same information (since `TotalCharges ≈ MonthlyCharges × tenure`).
-
-**Modeling implication:** Including both creates multicollinearity for linear models. Either:
-- Drop `TotalCharges`
-- Engineer a new feature like `avg_monthly_charge = TotalCharges / max(tenure, 1)`
-
----
-
-## 8. Correlation Analysis
-
-![Correlation Matrix](figures/06_telco_correlation_matrix.png)
-
-### Correlations with Churn
-
-| Feature | Correlation | Interpretation |
+| Segment | Share of customers | Share of all churners |
 |---|---|---|
-| **tenure** | **-0.352** | Strongest single feature, longer tenure → lower churn |
-| MonthlyCharges | +0.193 | Higher charges → higher churn |
-| TotalCharges | -0.199 | Higher cumulative spending → lower churn (proxy for tenure) |
-| SeniorCitizen | +0.151 | Senior citizens churn more |
+| Month-to-month (all) | 55.0 % | 88.6 % |
+| Fiber optic + month-to-month | 30.2 % | 62.2 % |
+| Two year (all) | 24.1 % | 2.6 % |
 
-### Multicollinearity Concerns
+---
 
-| Feature Pair | Correlation | Risk |
+## 8. Which gaps survive a like-for-like comparison
+
+Contract and tenure are related to almost everything else, so a group can show high churn simply because it contains many new, month-to-month customers. Each gap below is measured twice, as an odds ratio: in the raw data, and comparing only customers with the same contract type and tenure band (Mantel–Haenszel, 15 strata). The last column also holds internet type fixed.
+
+![Raw and adjusted odds ratios](figures/telco_13_adjusted_odds_ratios.svg)
+
+| Comparison | Raw | Same contract and tenure | + same internet type |
+|---|---|---|---|
+| Fiber optic vs DSL | 3.08 | 3.35 | – |
+| Electronic check vs other methods | 4.02 | 2.47 | 1.64 |
+| No online security vs has it | 4.19 | 2.01 | 1.64 |
+| Paperless billing: yes vs no | 2.59 | 2.37 | 1.57 |
+| Senior citizen: yes vs no | 2.31 | 2.12 | 1.47 |
+| **No partner vs partner** | 2.01 | **0.98** | 1.02 |
+| **Streaming TV: yes vs no** | **0.85** | **1.92** | 1.58 |
+| Female vs male | 1.04 | 1.04 | 1.02 |
+
+- **Fiber versus DSL is untouched** by contract and tenure.
+- **Electronic check and missing online security** lose about half of their apparent effect and remain real.
+- **Paperless billing and senior citizens** shrink mainly when internet type is held fixed: much of their raw gap is fiber showing through.
+- **Partner disappears.** Customers with a partner churn less because they have longer contracts and longer tenure.
+- **Streaming reverses.** In the raw data streaming customers churn slightly less; at equal contract and tenure they churn clearly more.
+
+None of this is causal. Holding two or three columns fixed is not holding everything fixed, and no comparison here shows what would happen if a customer were moved from one group to the other.
+
+---
+
+## 9. Risk profiles and a benchmark
+
+- A customer meeting all seven high-risk conditions named in the earlier report churns at 85 % — but there are 60 such customers, 0.9 % of the base. The first three conditions (month-to-month, fiber, tenure under six months) already give 74.8 % on 575 customers.
+- A two-year contract alone gives 2.8 % churn on 1,695 customers.
+
+![Rule-based risk score](figures/telco_14_rule_based_risk_score.svg)
+
+**A points score as benchmark.** Three points for a month-to-month contract, two for tenure under six months, two for paying by electronic check, one for fiber. With no fitting at all it reaches an **AUC of 0.817**. Flagging everyone with four points or more marks 45 % of customers and finds 83 % of all churners at 49 % precision.
+
+The score is not perfectly ordered — three of its eight steps go down rather than up — so the hand-picked weights are not optimal. It is still the number a model has to beat.
+
+---
+
+## 10. The revenue view
+
+- Churners are 26.5 % of customers but were paying **30.5 % of monthly revenue** (139,131 of 456,117). The average churner paid 21.5 % more than the average stayer.
+- **72.2 % of the revenue lost to churn came from fiber customers on month-to-month contracts.** Customers without internet account for 1.7 %.
+- The top fifth of customers by monthly charge starts at 94.25. Among them, the 653 on month-to-month contracts churned at 53.9 % — a real and sizeable "high value, high risk" group.
+
+![Lost revenue by segment](figures/telco_15_lost_revenue_by_segment.svg)
+
+Revenue is not profit: nothing is known about costs or margins. The dataset states no currency. "Annual" figures are twelve times the current monthly charge.
+
+---
+
+## 11. Leakage and fairness
+
+**Leakage.** No column gives the answer away: the best single predictor has an AUC of 0.74, no category level is all-churn or nearly no-churn, and identical customers with different outcomes exist. The only value that guarantees an outcome is `tenure = 0` (11 customers, none churned). What the data cannot show is whether contract and payment columns were recorded before a customer left or as of their last day; that is an assumption.
+
+**Personal attributes.**
+
+| Attribute | Churn gap | Can be guessed from non-personal columns (AUC) |
 |---|---|---|
-| tenure ↔ TotalCharges | 0.826 | **Severe** — features encode same information |
-| MonthlyCharges ↔ TotalCharges | 0.651 | Moderate |
-| SeniorCitizen ↔ MonthlyCharges | 0.220 | Minor — seniors choose more expensive plans |
+| Gender | None (26.9 % vs 26.2 %) | 0.49 — no |
+| Senior citizen | 41.7 % vs 23.6 % | 0.75 — partly |
+| Partner | 19.7 % vs 33.0 % | 0.72 — partly |
+| Dependents | 15.5 % vs 31.3 % | 0.67 — partly |
 
-### Implications by Model Type
-
-**Tree-based models (Random Forest, XGBoost, LightGBM):**
-- Multicollinearity not a problem — trees automatically handle correlated features
-- Can leave both `tenure` and `TotalCharges` in
-
-**Linear models (Logistic Regression):**
-- High correlation makes coefficients unstable and uninterpretable
-- Drop `TotalCharges` or replace with engineered feature
+Gender carries no signal and cannot be reconstructed from anything else, so leaving it out truly removes it at no cost. The other three can be partly reconstructed from service, contract and payment columns: dropping them from a model would not remove their influence. Fairness therefore has to be checked on a finished model's outputs, not settled by the choice of inputs.
 
 ---
 
-## 9. Critical Findings Summary
+## 12. Screening candidate features
 
-### Top Predictors Ranked
+Twenty-one derived columns were tested two ways: alone, and added to the 19 original predictors in two untuned reference models (10-fold cross-validation, identical splits).
 
-1. **Contract** — month-to-month is 15.3× more churn-prone than two-year
-2. **Tenure** — first six months are critical, churn risk drops sharply after
-3. **PaymentMethod** — electronic check is 3× more churn-prone than automatic methods
-4. **InternetService** — fiber optic users churn 2.2× more than DSL
-5. **OnlineSecurity / TechSupport** — absence indicates 2.7-2.9× higher churn
-6. **MonthlyCharges** — higher charges correlate with higher churn
-7. **PaperlessBilling** — proxy for digital-native demographic
-8. **SeniorCitizen** — 1.77× higher churn than non-seniors
+![Candidate feature screening](figures/telco_16_candidate_feature_screening.svg)
 
-### Weak Predictors
+- Reference models on the original columns: logistic regression AUC 0.845, gradient boosting 0.847. The points score reaches 0.817.
+- **For a linear model, only the shape of tenure helps.** `log_tenure` adds +0.005 and improves 9 of 10 folds; with it the logistic regression reaches 0.850, level with the tree model.
+- **For a tree model, nothing helps.**
+- Several candidates look strong alone and add nothing: number of add-ons (AUC 0.64 alone), month-to-month-and-fiber (0.72), price-history features. They repackage columns the model already has.
 
-- `gender` — negligible effect, candidate for removal
-- `PhoneService` — universal (90% have it), low discriminative power
-- `MultipleLines`, `StreamingTV`, `StreamingMovies` — minor effects
-
-### The "Customer Profile" View
-
-Combining the strongest features creates a customer risk profile:
-
-**Highest Risk:**
-- Month-to-month contract
-- Tenure < 6 months
-- Electronic check payment
-- Fiber optic internet
-- No add-on services
-- Senior citizen
-- Single, no dependents
-
-A customer matching all of these would have predicted churn probability likely above 70%.
-
-**Lowest Risk:**
-- Two-year contract
-- Tenure > 24 months
-- Automatic payment
-- DSL or no internet
-- Multiple add-on services
-- Has dependents
-
-Predicted churn probability likely below 5%.
+Two consequences. The step from a readable rule to a model is worth about 0.03 AUC — real but modest. And a linear and a tree model are practically tied, which suggests there is little complex structure left to exploit.
 
 ---
 
-## 10. Modeling Decisions
+## 13. Decisions
 
-Based on EDA, the following modeling choices are justified:
+Decisions that shape the dashboard and this report are settled. Decisions about modelling are recorded as a working plan: the evidence favours one option, but each is an empirical question to be settled by trying both when the models are built.
 
-### Class Balance Strategy
-
-**Decision:** Apply `class_weight='balanced'` in all classifiers.
-
-**Reasoning:** 26.5% churn rate is moderate imbalance. SMOTE would add complexity without clear benefit and risks introducing artifacts. Class weighting is sufficient and well-tested.
-
-### Primary Evaluation Metrics
-
-**Decision:** Report ROC-AUC, PR-AUC, F1, and Recall@TopDecile (business-relevant). Avoid using accuracy as the headline metric.
-
-**Reasoning:** Accuracy at 73.5% is achievable by predicting "no churn" for everyone. Need metrics that measure ability to identify the minority class.
-
-### Train/Test Split
-
-**Decision:** 80/20 stratified split on `Churn`, `random_state=42`.
-
-**Reasoning:** Stratification preserves the 26.5% churn rate in both sets, ensuring fair evaluation. No temporal dimension exists in this dataset (snapshot data), so random split is appropriate.
-
-### Feature Selection
-
-**Decision:** Drop `customerID` (identifier), keep all other features for tree-based models. For linear models, drop `TotalCharges` to address multicollinearity.
-
-### Categorical Encoding
-
-**Decision:** One-hot encoding for nominal categoricals (Contract, PaymentMethod, etc.). Yes/No binary columns convert directly to 0/1.
-
-**Reasoning:** Tree-based models handle one-hot well. CatBoost can use raw categoricals natively if we want to compare.
+| Topic | Decision or plan | Status |
+|---|---|---|
+| 11 unbilled customers | `TotalCharges` = 0 for descriptive work; exclude from model training and evaluation | Applied in the export; model part planned |
+| Binary coding | 0/1 for models, `Yes`/`No` for the dashboard | Applied in the export; model part planned |
+| "No internet / phone service" levels | Recode to `No` for models; keep as labels for the dashboard | Applied in the export; model part planned |
+| 42 identical profiles | Keep; keep each group on one side of any train/test split | Planned |
+| `TotalCharges` | Drop for linear models, keep for tree models | Planned |
+| `MonthlyCharges` and services | Both for tree models; services only for linear models | Planned |
+| Metrics | ROC-AUC and PR-AUC; precision and recall at the chosen threshold; a business-value metric | Planned |
+| Imbalance | Class weights by default; compare with threshold tuning | Planned |
+| Engineered features | `log_tenure` for linear models; nothing else for prediction | Planned |
+| Personal attributes | Drop `gender`; keep the others; audit model outputs by group | Planned |
+| Key segment | Report fiber + month-to-month separately everywhere | Settled |
+| Raw versus adjusted gaps | Show adjusted comparisons alongside raw ones; no causal wording | Settled |
+| Benchmark | Report every model as a gain over the points score (AUC 0.817) | Settled |
+| Value axis | Annual revenue; "high value" = top 20 % (monthly charge of 94.25 or more) | Settled |
 
 ---
 
-## 11. Feature Engineering Opportunities
+## 14. What changed from the first version of this EDA
 
-Several engineered features are likely to add predictive value:
+The first version reached several conclusions from raw bar charts that this analysis does not support.
 
-### Tenure-Based Features
-
-```python
-df['is_new_customer'] = (df['tenure'] < 6).astype(int)
-df['is_long_term'] = (df['tenure'] >= 24).astype(int)
-```
-
-The first-six-months pattern is strong enough to warrant an explicit feature.
-
-### Charge-Based Features
-
-```python
-df['avg_monthly_charge'] = df['TotalCharges'] / df['tenure'].replace(0, 1)
-df['monthly_to_total_ratio'] = df['MonthlyCharges'] / (df['TotalCharges'] + 1)
-```
-
-These derived features can capture spending pattern stability.
-
-### Service Aggregation
-
-```python
-addon_columns = ['OnlineSecurity', 'OnlineBackup', 'DeviceProtection', 'TechSupport']
-df['num_addons'] = (df[addon_columns] == 'Yes').sum(axis=1)
-df['streaming_count'] = (df[['StreamingTV', 'StreamingMovies']] == 'Yes').sum(axis=1)
-```
-
-Reduces multicollinearity among add-on services and creates an interpretable engagement score.
-
-### Payment Method Simplification
-
-```python
-df['auto_payment'] = df['PaymentMethod'].isin([
-    'Bank transfer (automatic)', 'Credit card (automatic)'
-]).astype(int)
-```
-
-Captures the automatic vs manual payment dimension explicitly.
-
-### Risk Profile Score (Optional)
-
-A simple risk score combining the strongest predictors:
-
-```python
-df['risk_score'] = (
-    (df['Contract'] == 'Month-to-month').astype(int) * 3 +
-    (df['tenure'] < 6).astype(int) * 2 +
-    (df['PaymentMethod'] == 'Electronic check').astype(int) * 2 +
-    (df['InternetService'] == 'Fiber optic').astype(int) * 1
-)
-```
-
-This is essentially a hand-built decision tree but can serve as a baseline benchmark.
+| Earlier conclusion | What the data shows |
+|---|---|
+| Payment method matters because automatic payment creates switching friction | Mailed check is manual too and behaves like the automatic methods. The gap is specific to electronic check |
+| Customers with partners churn less because they share infrastructure | The partner gap vanishes once contract and tenure are held fixed (odds ratio 0.98) |
+| Paperless billing marks "digital natives" who shop around | Most of the gap is fiber: 77 % of fiber customers use paperless billing |
+| Higher monthly charges cause more churn | True across all customers, reversed inside every internet type |
+| Senior citizens are a leading signal | Sixteenth of nineteen predictors; most of the gap is fiber (73 % of seniors are on fiber) |
+| Payment method is the third-strongest predictor | Seventh; online security and tech support rank third and fourth |
+| "These three features alone explain the majority of churn variance" | Not tested then. A four-condition score reaches AUC 0.82; full models reach 0.85 |
+| Engineer `avg_monthly_charge`, `num_addons`, `is_new_customer` | Tested: none adds predictive value beyond the original columns, except the shape of tenure for linear models |
 
 ---
 
-## 12. Interview Talking Points
+## 15. Limits
 
-These are concrete sentences directly usable when discussing the project:
-
-**1. "The single strongest predictor in the Telco dataset is contract type. Month-to-month customers churn at 42.7%, while two-year contract customers churn at only 2.8% — a 15-fold difference. This explains why telcos heavily discount long-term contracts; they're effectively buying churn reduction."**
-
-**2. "Tenure analysis revealed a critical first-six-months pattern. Most customers who churn do so in their first half-year. This insight has immediate business application: customer success investment should concentrate on the early relationship period for maximum ROI."**
-
-**3. "Payment method showed a 3× churn difference between electronic check and automatic methods. The mechanism is partly psychological — automatic payments create switching friction, while manual payments create monthly opt-out opportunities. Migrating customers to auto-payment would be a clear churn reduction lever."**
-
-**4. "Fiber optic customers ironically churn 2.2× more than DSL customers. This counterintuitive pattern is well-known in telecom: fiber commands premium pricing, raising expectations, so any service quality issue becomes a deal-breaker. The action item is investing in fiber service quality, not just acquisition."**
-
-**5. "I found that paperless billing customers churn 2× more than paper billing customers — counterintuitive at first glance. The explanation is that paperless billing acts as a proxy for younger, digital-native customers who actively shop alternatives. The lesson here is that features can encode demographic information indirectly."**
-
-**6. "The class imbalance is moderate at 26.5% — significant but not extreme. This led to my decision to use class weighting rather than SMOTE. SMOTE adds complexity and synthetic-data artifacts; for moderate imbalance, balanced class weights are sufficient and more interpretable."**
-
-**7. "I identified multicollinearity between tenure and TotalCharges (correlation 0.83) since the latter is essentially MonthlyCharges × tenure. For tree-based models this isn't a problem, but for linear models I'd drop TotalCharges or replace it with avg_monthly_charge to keep coefficients interpretable."**
-
-**8. "Eleven customers had blank TotalCharges values — investigation showed all had tenure=0, meaning they were brand new and hadn't been billed yet. None had churned. This is a meaningful EDA finding: the missing values aren't random, they encode customer lifecycle stage."**
+- **One snapshot, no dates.** Tenure for a churner is the time until they left; for a stayer, the time so far. Nothing here is a churn rate per month or year, and nothing can be said about trends.
+- **Associations, not causes.** No finding shows what would happen if a customer's contract, product or payment method were changed.
+- **Revenue, not profit**, in an unstated currency.
+- **The reference models are untuned.** Their scores indicate direction and scale, not final performance.
+- **Recording time is unknown.** Whether account columns reflect the customer before or at the time of leaving cannot be verified from the file.
 
 ---
 
-## Files Generated
+## 16. Files
 
-### Visualizations
-- `reports/figures/01_telco_churn_distribution.png` — Target variable distribution
-- `reports/figures/02_telco_demographics_churn.png` — 4-panel demographic analysis
-- `reports/figures/03_telco_services_churn.png` — 9-panel service features
-- `reports/figures/04_telco_contract_churn.png` — Contract and billing
-- `reports/figures/05_telco_numeric_distributions.png` — Tenure, MonthlyCharges, TotalCharges
-- `reports/figures/06_telco_correlation_matrix.png` — Correlation heatmap
+**Figures** (`reports/figures/`, SVG): `telco_01_total_vs_expected_charges`, `telco_02_churn_distribution`, `telco_03_numeric_distributions`, `telco_04_categorical_distributions`, `telco_05_churn_rate_by_category`, `telco_06_numeric_by_churn`, `telco_07_churn_rate_by_tenure_and_charges`, `telco_08_single_feature_signal_ranking`, `telco_09_numeric_correlations`, `telco_10_categorical_associations`, `telco_11_numeric_by_category`, `telco_12_churn_rate_two_way`, `telco_13_adjusted_odds_ratios`, `telco_14_rule_based_risk_score`, `telco_15_lost_revenue_by_segment`, `telco_16_candidate_feature_screening`.
 
-### Notebook
-- `notebooks/01_eda_telco.ipynb` — Source code for all analysis
+**Dashboard data** (`tableau/`, CSV):
+
+| File | Rows | Content |
+|---|---|---|
+| `telco_customers.csv` | 7,043 | One row per customer: 21 original and 28 added columns |
+| `telco_data_dictionary.csv` | 49 | Description and origin of every column |
+| `telco_churn_by_level.csv` | 43 | Churn rate per category level with confidence interval |
+| `telco_predictor_ranking.csv` | 19 | Predictors ranked by individual signal |
+| `telco_adjusted_odds_ratios.csv` | 35 | Raw and adjusted odds ratios |

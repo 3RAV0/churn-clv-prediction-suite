@@ -5,6 +5,7 @@ End-to-end customer analytics system combining churn prediction, customer lifeti
 [![Python](https://img.shields.io/badge/python-3.10-blue)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Status](https://img.shields.io/badge/status-active%20development-orange)]()
+[![Tableau](https://img.shields.io/badge/Tableau%20Public-Telco%20churn%20dashboard-1f77b4)](https://public.tableau.com/app/profile/mehmet.bah.eci/viz/TelcoCustomerChurnEDA/1Wherechurnis)
 
 ---
 
@@ -12,8 +13,8 @@ End-to-end customer analytics system combining churn prediction, customer lifeti
 
 This is an actively developing project. Current progress:
 
-- [x] **Phase 1:** Exploratory Data Analysis — Telco Customer Churn
-- [x] **Phase 2:** Exploratory Data Analysis — Online Retail II
+- [x] **Phase 1:** Exploratory Data Analysis — Telco Customer Churn (redone from scratch with a tested, step-by-step method)
+- [ ] **Phase 2:** Exploratory Data Analysis — Online Retail II (first pass done; being redone with the same method)
 - [ ] **Phase 3:** Preprocessing and Feature Engineering
 - [ ] **Phase 4:** Churn Prediction Modeling
 - [ ] **Phase 5:** SHAP Explainability and Business Metrics
@@ -23,7 +24,7 @@ This is an actively developing project. Current progress:
 - [ ] **Phase 9:** Streamlit Dashboard
 - [ ] **Phase 10:** Final Documentation and Deployment
 
-The EDA phases are complete with comprehensive findings documents (1,256 total lines of analysis). The repository will be updated as each subsequent phase is delivered.
+The Telco analysis is complete: a 24-step notebook with 263 automated checks, 16 figures, a findings report and the data files for a Tableau dashboard. The Retail analysis is being redone to the same standard. The repository will be updated as each phase is delivered.
 
 ---
 
@@ -46,7 +47,7 @@ The EDA phases are complete with comprehensive findings documents (1,256 total l
 
 - **Three-module customer analytics suite** addressing complementary business questions: who is leaving, who is valuable, and how should customers be grouped
 - **Industry-relevant datasets**: Telco Customer Churn (7,043 customers, 21 features) for classification and Online Retail II (1.07M transactions over 2 years) for transactional CLV
-- **Comprehensive EDA**: 1,256 lines of methodological documentation across two datasets, identifying 7+ predictive signals in Telco and extreme Pareto distribution in Retail (top 5% generate 52% of revenue)
+- **Evidence-first EDA**: every step of the Telco analysis ends in automated checks (263 in total), rates are reported with sample sizes and confidence intervals, and raw gaps are re-tested like for like — which overturned several conclusions of the first pass
 - **Business-oriented evaluation**: Cost-sensitive metrics, threshold tuning against business value, SHAP explainability for individual predictions
 - **Unified decision matrix**: 4-quadrant action framework that translates model predictions into specific business recommendations
 
@@ -170,82 +171,72 @@ A single dataset cannot answer all three business questions. Telco has churn lab
 
 ## Exploratory Data Analysis
 
-### Telco: Churn Distribution Overview
+### Telco: Findings at a Glance
 
-The dataset shows a moderate class imbalance with 26.54% churn rate — not severe enough to require SMOTE, but significant enough that accuracy alone would be misleading.
+Full report: [`reports/EDA_FINDINGS_TELCO.md`](reports/EDA_FINDINGS_TELCO.md). Notebook: [`notebooks/01_eda_telco.ipynb`](notebooks/01_eda_telco.ipynb).
 
-![Churn Distribution](reports/figures/01_telco_churn_distribution.png)
+The analysis never modifies the raw data, flags problems instead of dropping rows, and ends every step with checks that stop the notebook if they fail.
 
-**Implication:** A naive "no churn" classifier would achieve 73.5% accuracy without learning anything. The primary evaluation metric must be ROC-AUC, F1, or PR-AUC rather than raw accuracy.
+![Churn Distribution](reports/figures/telco_02_churn_distribution.svg)
 
-### Telco: Demographic Patterns
+**26.5 % of customers churned** (1,869 of 7,043). A model that never flags anyone is 73.5 % "accurate" and finds no churner, so accuracy is not a useful headline metric here.
 
-Four demographic features show varying predictive strength for churn:
+### Telco: Where Churn Is
 
-![Demographics by Churn](reports/figures/02_telco_demographics_churn.png)
+![Churn rate for combinations of two columns](reports/figures/telco_12_churn_rate_two_way.svg)
 
-**Key findings:**
-- **Gender** has negligible effect (26.9% vs 26.2%) — model will not produce gender-biased predictions
-- **Senior citizens** churn at 41.7% vs 23.6% for non-seniors (1.77× higher)
-- **Customers without partners** churn at 33.0% vs 19.7% with partners
-- **Customers without dependents** churn at 31.3% vs 15.5% with dependents
+- **Contract and tenure are the two strongest predictors**, and they interact: tenure matters only for month-to-month customers (55 % churn in the first six months, 26 % after four years), while customers on one- and two-year contracts churn at a flat, low rate.
+- **Fiber-optic customers on month-to-month contracts are 30 % of the base, 62 % of all churners and 72 % of the revenue lost to churn.**
+- **Every additional add-on lowers churn**: fiber customers with none churn at 60 %, with all six at 9 %.
 
-The pattern is consistent: stable life situations correlate with low churn. The combination of senior, single, no dependents creates a high-risk demographic profile.
+### Telco: What Each Column Says on Its Own
 
-### Telco: Service Features and Add-ons
+![Single-feature signal ranking](reports/figures/telco_08_single_feature_signal_ranking.svg)
 
-Service feature analysis revealed a critical pattern in internet service and add-on services:
+All 19 predictors on one scale (cross-validated single-feature AUC; 0.50 means no signal). No single column gets beyond 0.74. `SeniorCitizen` ranks sixteenth despite a striking 41.7 % churn rate, because only 16 % of customers are seniors — a large gap in rates is not the same as a strong predictor. `gender` and `PhoneService` are indistinguishable from chance.
 
-![Service Features](reports/figures/03_telco_services_churn.png)
+### Telco: Gaps That Do Not Survive a Like-for-Like Comparison
 
-**Critical findings:**
-- **Fiber optic users churn at 41.9% vs 19.0% for DSL** — a 2.2× difference attributable to premium pricing creating high expectations
-- **Add-on services (OnlineSecurity, TechSupport, OnlineBackup, DeviceProtection) all show similar 2.7-2.9× churn ratios** between absence and presence — indicating either causal stickiness or selection effect (or both)
-- **Phone service has minimal predictive power** because 90% of customers have it
+![Raw and adjusted odds ratios](reports/figures/telco_13_adjusted_odds_ratios.svg)
 
-### Telco: Contract and Billing — The Strongest Signals
+Each gap is measured twice: in the raw data, and comparing only customers with the same contract type and tenure band.
 
-This visualization contains the single most important pattern in the entire Telco analysis:
+- **Fiber versus DSL holds** (odds ratio 3.1 raw, 3.4 adjusted).
+- **The "partner" effect disappears** (2.0 → 1.0): customers with a partner simply have longer contracts and tenure.
+- **The streaming effect reverses** (0.85 → 1.9).
+- **"Expensive customers churn more" is a product-mix effect.** Across all customers price and churn rise together; inside each internet type the relationship reverses (Simpson's paradox).
 
-![Contract and Billing](reports/figures/04_telco_contract_churn.png)
+### Telco: A Benchmark Before Any Model
 
-**The most extreme pattern in the dataset:**
-- **Month-to-month contracts churn at 42.7%, two-year contracts at 2.8%** — a 15.3× difference
-- **Electronic check payment shows 45.3% churn vs ~16% for automatic methods** — a 3× difference attributable to friction reduction in automatic payments
-- **Paperless billing customers churn 2× more** — a counterintuitive finding explained by demographic proxying (digital natives shop alternatives more readily)
+![Rule-based risk score](reports/figures/telco_14_rule_based_risk_score.svg)
 
-These three features alone explain the majority of churn variance and have clear actionable interpretations.
+A four-condition points score — month-to-month contract, tenure under six months, electronic check, fiber — reaches an **AUC of 0.82 with no fitting at all**. Untuned reference models on all columns reach 0.85. Every model in this project is therefore reported as a gain over that score, not in isolation.
 
-### Telco: Numeric Feature Distributions
+### Telco: The Revenue View
 
-The most actionable temporal pattern in the entire project:
+![Lost revenue by segment](reports/figures/telco_15_lost_revenue_by_segment.svg)
 
-![Numeric Distributions](reports/figures/05_telco_numeric_distributions.png)
+Churners are 26.5 % of customers but were paying 30.5 % of monthly revenue. Revenue is not profit — the dataset says nothing about costs — and it states no currency.
 
-**The first-six-months pattern:**
-- Tenure distribution is bimodal with peaks at 0-5 months (new customers) and 65-72 months (long-term loyalists)
-- Churn is heavily concentrated in the first six months — customers who survive year one are highly likely to remain
-- This insight has immediate business application: customer success investment should concentrate on the early relationship period
+### Telco: Interactive Dashboard
 
-**Multicollinearity warning:** TotalCharges has 0.83 correlation with tenure (TotalCharges ≈ MonthlyCharges × tenure). Linear models will need one of them dropped or feature-engineered.
+**[Telco Customer Churn EDA on Tableau Public](https://public.tableau.com/app/profile/mehmet.bah.eci/viz/TelcoCustomerChurnEDA/1Wherechurnis)** — three dashboards:
 
-### Telco: Correlation Matrix
+1. **Where churn is** — contract by tenure, lost revenue by segment, churn along tenure
+2. **What drives it** — predictor ranking, raw versus adjusted gaps, price within internet type, number of add-ons
+3. **Who to act on** — the rule-based risk score and a first decision matrix (risk by value)
 
-Summary of relationships between numeric features and the target:
+The risk score and decision matrix on the third dashboard are rule-based placeholders; they will be replaced by model-based values once the churn model is built.
 
-![Correlation Matrix](reports/figures/06_telco_correlation_matrix.png)
+The [`tableau/`](tableau/) folder holds the files behind the dashboard: a customer table (one row per customer, original columns plus tested presentation columns such as tenure bands, segment labels and the points score), a data dictionary, and three result tables with confidence intervals, predictor rankings and adjusted odds ratios.
 
-**Correlations with Churn:**
-- Tenure: -0.352 (strongest single feature)
-- MonthlyCharges: +0.193
-- TotalCharges: -0.199 (proxy for tenure)
-- SeniorCitizen: +0.151
+> **Note on the Retail sections below.** They come from the first pass of the analysis and are being redone with the method used for Telco. Some figures will change — in particular customer spend, because the first pass counted orders that were later cancelled.
 
 ### Retail: Temporal Pattern
 
 The Retail dataset shows strong seasonality with B2B-driven Christmas pre-order behavior:
 
-![Monthly Transaction Volume](reports/figures/06_retail_temporal_pattern.png)
+![Monthly Transaction Volume](reports/figures/07_retail_temporal_pattern.svg)
 
 **Three key temporal findings:**
 - **November is the peak month** in both 2010 (78K transactions) and 2011 (85K transactions) — driven by B2B wholesalers stocking up for Christmas retail season
@@ -256,7 +247,7 @@ The Retail dataset shows strong seasonality with B2B-driven Christmas pre-order 
 
 This is a UK-centric online retailer with secondary international shipping markets:
 
-![Country Distribution](reports/figures/07_retail_country_distribution.png)
+![Country Distribution](reports/figures/08_retail_country_distribution.svg)
 
 **Distribution highlights:**
 - United Kingdom: 91.94% of transactions
@@ -268,7 +259,7 @@ This is a UK-centric online retailer with secondary international shipping marke
 
 The customer spending distribution reveals extreme long-tail behavior requiring specialized handling:
 
-![Customer Spend Distribution](reports/figures/08_retail_customer_spend_distribution.png)
+![Customer Spend Distribution](reports/figures/09_retail_customer_spend_distribution.svg)
 
 **Key observations:**
 - **Linear scale (left)** appears as a single tall bar — all customers compressed into the low end with a handful of mega-customers stretching the x-axis to £600K+
@@ -280,7 +271,7 @@ The customer spending distribution reveals extreme long-tail behavior requiring 
 
 The frequency pattern validates BG/NBD as the right CLV model:
 
-![Transaction Frequency](reports/figures/09_retail_transaction_frequency.png)
+![Transaction Frequency](reports/figures/10_retail_transaction_frequency.svg)
 
 **Critical findings:**
 - **27.6% of customers are single-purchase** (1,626 of 5,881) — these cannot be modeled by BG/NBD individually
@@ -294,7 +285,7 @@ The single-purchase segment will need special handling: either excluded from BG/
 
 Per-invoice basket analysis reveals the B2B presence in the customer base:
 
-![Basket Size](reports/figures/10_retail_basket_size.png)
+![Basket Size](reports/figures/11_retail_basket_size.svg)
 
 **Key observations:**
 - **Median basket: 15 unique items** — typical B2C retail is 3-5 items
@@ -308,20 +299,23 @@ This B2B/B2C mix means clustering will likely produce distinct segments requirin
 
 ## Methodology
 
-### Phase 1-2: Exploratory Data Analysis (Complete)
+### Phase 1: Telco EDA (Complete)
 
-Comprehensive data analysis across both datasets. Findings are documented in:
-- [`reports/EDA_FINDINGS_TELCO.md`](reports/EDA_FINDINGS_TELCO.md) — 521 lines
-- [`reports/EDA_FINDINGS_RETAIL.md`](reports/EDA_FINDINGS_RETAIL.md) — 735 lines
+A 24-step notebook covering data quality, single columns, relationships with churn, relationships between columns, and the business view. Findings and the decisions they led to are in [`reports/EDA_FINDINGS_TELCO.md`](reports/EDA_FINDINGS_TELCO.md).
+
+### Phase 2: Retail EDA (Being Redone)
+
+First-pass findings are in [`reports/EDA_FINDINGS_RETAIL.md`](reports/EDA_FINDINGS_RETAIL.md). The analysis is being repeated with the same step-by-step, tested method.
 
 ### Phase 3: Preprocessing (Planned)
 
-**Telco preprocessing:**
-- Convert TotalCharges from string to numeric (handle 11 NaN values from new customers)
-- Encode binary categoricals (Yes/No → 1/0)
-- One-hot encode multi-category features (Contract, PaymentMethod, etc.)
-- Engineer derived features: `avg_monthly_charge`, `num_addons`, `is_new_customer`
-- Stratified 80/20 train/test split on Churn
+**Telco preprocessing** (working plan from the EDA; each point is confirmed by experiment during modelling):
+- Convert `TotalCharges` to numeric; leave the 11 not-yet-billed customers (tenure 0) out of model training and evaluation
+- Encode every yes/no column as 0/1; recode `No internet service` and `No phone service` to `No`
+- One-hot encode multi-category columns (Contract, PaymentMethod, InternetService)
+- Drop `gender` (no signal, and not reconstructible from other columns); audit model outputs by group for the remaining personal attributes
+- For linear models: add `log_tenure`, drop `TotalCharges` and `MonthlyCharges` (both are restatements of other columns). For tree models: keep the original columns
+- Cross-validation with customers of identical profile kept on the same side of each split
 
 **Retail preprocessing:**
 - Drop 243,007 transactions with NaN Customer ID
@@ -406,8 +400,8 @@ churn-clv-prediction-suite/
 │   │   └── online_retail_II_combined.parquet (regenerated locally)
 │   └── processed/                        # Train/test sets (gitignored)
 ├── notebooks/
-│   ├── 01_eda_telco.ipynb               # Telco exploratory analysis (complete)
-│   ├── 02_eda_retail.ipynb              # Retail exploratory analysis (complete)
+│   ├── 01_eda_telco.ipynb               # Telco exploratory analysis (complete, 263 checks)
+│   ├── 02_eda_retail.ipynb              # Retail exploratory analysis (being redone)
 │   ├── 03_preprocessing_telco.ipynb     # Pending
 │   ├── 04_preprocessing_retail.ipynb    # Pending
 │   ├── 05_rfm_calculation.ipynb         # Pending
@@ -425,12 +419,13 @@ churn-clv-prediction-suite/
 │       └── preprocessor.py              # Reusable preprocessing classes
 ├── reports/
 │   ├── EDA_FINDINGS_TELCO.md            # Comprehensive Telco analysis (complete)
-│   ├── EDA_FINDINGS_RETAIL.md           # Comprehensive Retail analysis (complete)
+│   ├── EDA_FINDINGS_RETAIL.md           # Retail analysis (first pass; being redone)
 │   ├── CHURN_FINDINGS.md                # Pending
 │   ├── CLV_FINDINGS.md                  # Pending
 │   ├── SEGMENTATION_FINDINGS.md         # Pending
 │   └── figures/                         # All visualizations
 ├── models/                              # Trained models (gitignored)
+├── tableau/                             # Data files for the Telco Tableau dashboard
 ├── dashboard/                           # Streamlit app (pending)
 ├── requirements.txt
 ├── .gitignore
@@ -442,8 +437,8 @@ churn-clv-prediction-suite/
 ## Setup and Reproduction
 
 ### Prerequisites
-- Python 3.10+
-- Linux/macOS (Windows requires WSL for some packages)
+- Python 3.10 to 3.12 (3.11 recommended; the pinned package versions have no builds for newer versions)
+- Windows, Linux or macOS
 - ~5GB disk space for datasets and models
 
 ### Installation
@@ -490,15 +485,15 @@ Additional notebooks will be added as subsequent phases complete.
 
 This project emphasizes thorough documentation alongside code. Each phase produces a comprehensive findings document:
 
-| Document | Status | Length | Content |
-|---|---|---|---|
-| [EDA_FINDINGS_TELCO.md](reports/EDA_FINDINGS_TELCO.md) | Complete | 521 lines | Telco data analysis, predictor identification, preprocessing decisions |
-| [EDA_FINDINGS_RETAIL.md](reports/EDA_FINDINGS_RETAIL.md) | Complete | 735 lines | Retail data analysis, customer behavior patterns, modeling decisions for CLV/segmentation |
-| CHURN_FINDINGS.md | Pending | — | Churn modeling, SHAP analysis, business metrics |
-| CLV_FINDINGS.md | Pending | — | BG/NBD methodology, validation, comparison to supervised approach |
-| SEGMENTATION_FINDINGS.md | Pending | — | RFM-based and K-Means segmentation, profile characterization |
+| Document | Status | Content |
+|---|---|---|
+| [EDA_FINDINGS_TELCO.md](reports/EDA_FINDINGS_TELCO.md) | Complete | Data quality, predictors ranked on a common scale, interactions, adjusted comparisons, a rule-based benchmark, revenue view, fairness checks, decisions |
+| [EDA_FINDINGS_RETAIL.md](reports/EDA_FINDINGS_RETAIL.md) | First pass; being redone | Retail data analysis, customer behavior patterns, modeling decisions for CLV/segmentation |
+| CHURN_FINDINGS.md | Pending | Churn modeling, SHAP analysis, business metrics |
+| CLV_FINDINGS.md | Pending | BG/NBD methodology, validation, comparison to supervised approach |
+| SEGMENTATION_FINDINGS.md | Pending | RFM-based and K-Means segmentation, profile characterization |
 
-Each findings document includes a section of "Interview Talking Points" with concrete sentences usable for explaining the project verbally.
+Each findings document states how its numbers were verified, what is settled and what is still a working plan, and the limits of what the data can support.
 
 ---
 
@@ -506,7 +501,7 @@ Each findings document includes a section of "Interview Talking Points" with con
 
 ### Immediate Next Steps
 
-The next phase is **preprocessing and feature engineering**, transforming raw data into modeling-ready features. This includes building the reusable `TelcoPreprocessor`, `RetailPreprocessor`, and `RFMCalculator` classes that will be used throughout the modeling phases.
+The next step is **redoing the Retail EDA** with the method used for Telco, followed by **preprocessing and feature engineering**: building the reusable `TelcoPreprocessor`, `RetailPreprocessor`, and `RFMCalculator` classes according to the decisions recorded in the two findings reports.
 
 ### Project Completion Targets
 

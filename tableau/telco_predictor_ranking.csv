@@ -1,0 +1,20 @@
+Rank,Predictor,PredictorGroup,Type,Groups,CramersV,SingleFeatureAUC,AUCStd,HighestRiskGroup,HighestRiskChurnRatePct,HighestRiskCustomers
+1,Contract,account,categorical,3,0.4098,0.7391,0.0084,Month-to-month,42.7097,3875
+2,tenure,account,numeric (deciles),10,0.3733,0.7366,0.0143,"(-0.001, 2.0]",58.3527,862
+3,OnlineSecurity,service,categorical,3,0.347,0.7055,0.0101,No,41.7667,3498
+4,TechSupport,service,categorical,3,0.3425,0.7035,0.0077,No,41.6355,3473
+5,InternetService,service,categorical,3,0.322,0.6953,0.0159,Fiber optic,41.8928,3096
+6,OnlineBackup,service,categorical,3,0.2919,0.6777,0.0147,No,39.9288,3088
+7,PaymentMethod,account,categorical,4,0.3027,0.6712,0.0067,Electronic check,45.2854,2365
+8,DeviceProtection,service,categorical,3,0.2811,0.6707,0.0117,No,39.1276,3095
+9,TotalCharges,charges,numeric (deciles),11,0.2578,0.6574,0.0098,"(18.799, 84.6]",52.3404,705
+10,MonthlyCharges,charges,numeric (deciles),10,0.2427,0.6508,0.0204,"(94.25, 102.6]",40.9091,704
+11,StreamingMovies,service,categorical,3,0.2304,0.6209,0.0149,No,33.6804,2785
+12,StreamingTV,service,categorical,3,0.2299,0.6199,0.0137,No,33.5231,2810
+13,PaperlessBilling,account,categorical,2,0.1915,0.6067,0.0127,Yes,33.5651,4171
+14,Dependents,demographic,categorical,2,0.1638,0.5852,0.0167,No,31.2791,4933
+15,Partner,demographic,categorical,2,0.15,0.5851,0.0205,No,32.958,3641
+16,SeniorCitizen,demographic,categorical,2,0.1504,0.563,0.0112,Yes,41.6813,1142
+17,MultipleLines,service,categorical,3,0.0364,0.5191,0.01,Yes,28.6099,2971
+18,gender,demographic,categorical,2,0.0,0.5049,0.0087,Female,26.9209,3488
+19,PhoneService,service,categorical,2,0.0008,0.504,0.0085,Yes,26.7096,6361

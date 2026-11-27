@@ -85,7 +85,7 @@ This kind of operational metadata mixed with transactional data is typical of re
 
 ## 3. Temporal Analysis
 
-![Transaction Volume by Month](figures/06_retail_temporal_pattern.png)
+![Transaction Volume by Month](figures/07_retail_temporal_pattern.svg)
 
 ### Monthly Pattern Statistics
 
@@ -144,7 +144,7 @@ Strong seasonality is the dominant temporal signal.
 
 ## 4. Geographic Analysis
 
-![Top 10 Countries](figures/07_retail_country_distribution.png)
+![Top 10 Countries](figures/08_retail_country_distribution.svg)
 
 ### Country Distribution
 
@@ -391,7 +391,7 @@ Raw historical spending shows who has been valuable. CLV predicts who **will be*
 
 ## 9. Customer Spend Distribution
 
-![Customer Spend Distribution](figures/08_retail_customer_spend_distribution.png)
+![Customer Spend Distribution](figures/09_retail_customer_spend_distribution.svg)
 
 ### Linear Scale (Left Panel)
 
@@ -430,7 +430,7 @@ Distance metrics in K-Means clustering will then operate on a more uniform scale
 
 ## 10. Transaction Frequency Distribution
 
-![Transaction Frequency Distribution](figures/09_retail_transaction_frequency.png)
+![Transaction Frequency Distribution](figures/10_retail_transaction_frequency.svg)
 
 ### The Distribution
 
@@ -494,7 +494,7 @@ A 72% repeat rate is **strong** — typical retailers see 50-60%. The customer b
 
 ## 11. Basket Size Analysis
 
-![Basket Size Distribution](figures/10_retail_basket_size.png)
+![Basket Size Distribution](figures/11_retail_basket_size.svg)
 
 ### Per-Invoice Statistics
 
@@ -722,11 +722,11 @@ These are concrete sentences directly usable when discussing the project:
 ## Files Generated
 
 ### Visualizations
-- `reports/figures/06_retail_temporal_pattern.png` — Monthly transaction volume
-- `reports/figures/07_retail_country_distribution.png` — Top 10 countries
-- `reports/figures/08_retail_customer_spend_distribution.png` — Customer spend (linear + log-log)
-- `reports/figures/09_retail_transaction_frequency.png` — Transaction count distribution
-- `reports/figures/10_retail_basket_size.png` — Basket size distribution
+- `reports/figures/07_retail_temporal_pattern.svg` — Monthly transaction volume
+- `reports/figures/08_retail_country_distribution.svg` — Top 10 countries
+- `reports/figures/09_retail_customer_spend_distribution.svg` — Customer spend (linear + log-log)
+- `reports/figures/10_retail_transaction_frequency.svg` — Transaction count distribution
+- `reports/figures/11_retail_basket_size.svg` — Basket size distribution
 
 ### Notebook
 - `notebooks/02_eda_retail.ipynb` — Source code for all analysis

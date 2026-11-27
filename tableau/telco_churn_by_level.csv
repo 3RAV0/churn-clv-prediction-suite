@@ -1,0 +1,44 @@
+Predictor,PredictorGroup,Level,Customers,Churners,ChurnRatePct,CILowPct,CIHighPct,VsOverallPoints,RelativeToOverall
+gender,demographic,Female,3488,939,26.921,25.475,28.418,0.384,1.014
+gender,demographic,Male,3555,930,26.16,24.742,27.63,-0.377,0.986
+SeniorCitizen,demographic,No,5901,1393,23.606,22.54,24.707,-2.931,0.89
+SeniorCitizen,demographic,Yes,1142,476,41.681,38.854,44.564,15.144,1.571
+Partner,demographic,No,3641,1200,32.958,31.45,34.502,6.421,1.242
+Partner,demographic,Yes,3402,669,19.665,18.364,21.034,-6.872,0.741
+Dependents,demographic,No,4933,1543,31.279,30.0,32.587,4.742,1.179
+Dependents,demographic,Yes,2110,326,15.45,13.971,17.055,-11.087,0.582
+PhoneService,service,No,682,170,24.927,21.827,28.308,-1.61,0.939
+PhoneService,service,Yes,6361,1699,26.71,25.637,27.811,0.173,1.007
+MultipleLines,service,No,3390,849,25.044,23.615,26.53,-1.493,0.944
+MultipleLines,service,No phone service,682,170,24.927,21.827,28.308,-1.61,0.939
+MultipleLines,service,Yes,2971,850,28.61,27.013,30.262,2.073,1.078
+InternetService,service,DSL,2421,459,18.959,17.447,20.569,-7.578,0.714
+InternetService,service,Fiber optic,3096,1297,41.893,40.166,43.64,15.356,1.579
+InternetService,service,No,1526,113,7.405,6.195,8.828,-19.132,0.279
+OnlineSecurity,service,No,3498,1461,41.767,40.142,43.409,15.23,1.574
+OnlineSecurity,service,No internet service,1526,113,7.405,6.195,8.828,-19.132,0.279
+OnlineSecurity,service,Yes,2019,295,14.611,13.138,16.219,-11.926,0.551
+OnlineBackup,service,No,3088,1233,39.929,38.215,41.668,13.392,1.505
+OnlineBackup,service,No internet service,1526,113,7.405,6.195,8.828,-19.132,0.279
+OnlineBackup,service,Yes,2429,523,21.531,19.942,23.21,-5.005,0.811
+DeviceProtection,service,No,3095,1211,39.128,37.423,40.859,12.591,1.474
+DeviceProtection,service,No internet service,1526,113,7.405,6.195,8.828,-19.132,0.279
+DeviceProtection,service,Yes,2422,545,22.502,20.883,24.208,-4.035,0.848
+TechSupport,service,No,3473,1446,41.635,40.006,43.283,15.098,1.569
+TechSupport,service,No internet service,1526,113,7.405,6.195,8.828,-19.132,0.279
+TechSupport,service,Yes,2044,310,15.166,13.677,16.787,-11.371,0.572
+StreamingTV,service,No,2810,942,33.523,31.801,35.29,6.986,1.263
+StreamingTV,service,No internet service,1526,113,7.405,6.195,8.828,-19.132,0.279
+StreamingTV,service,Yes,2707,814,30.07,28.372,31.825,3.533,1.133
+StreamingMovies,service,No,2785,938,33.68,31.949,35.457,7.143,1.269
+StreamingMovies,service,No internet service,1526,113,7.405,6.195,8.828,-19.132,0.279
+StreamingMovies,service,Yes,2732,818,29.941,28.253,31.686,3.404,1.128
+Contract,account,Month-to-month,3875,1655,42.71,41.16,44.274,16.173,1.609
+Contract,account,One year,1473,166,11.27,9.754,12.986,-15.267,0.425
+Contract,account,Two year,1695,48,2.832,2.143,3.734,-23.705,0.107
+PaperlessBilling,account,No,2872,469,16.33,15.023,17.727,-10.207,0.615
+PaperlessBilling,account,Yes,4171,1400,33.565,32.148,35.013,7.028,1.265
+PaymentMethod,account,Bank transfer (automatic),1544,258,16.71,14.932,18.653,-9.827,0.63
+PaymentMethod,account,Credit card (automatic),1522,232,15.243,13.525,17.136,-11.294,0.574
+PaymentMethod,account,Electronic check,2365,1071,45.285,43.289,47.298,18.748,1.707
+PaymentMethod,account,Mailed check,1612,308,19.107,17.262,21.098,-7.43,0.72
